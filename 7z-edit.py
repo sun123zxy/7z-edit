@@ -81,20 +81,23 @@ def main():
         sys.exit(1)
 
     # --- Main process ---
+    temp_input_folder = None
+    temp_output_folder = None
+    f = None
     try:
         # --- Create a temporary folder ---
         temp_input_folder = tempfile.mkdtemp()
         temp_output_folder = tempfile.mkdtemp()
         
         # --- handle log file ---
-        f = open(log_file, "a") if log_file else open(os.path.join(temp_output_folder, "7z-edit.log"), "a") # output to nowhere if log_file is None
+        f = open(log_file or os.devnull, "a")
 
         # --- Decompress the input file ---
         password = ""
         if os.path.exists(input_file):
             password = szedit_getpass("Enter the password for decryption and encryption (leave blank if none): ")
             try:
-                unzip_command = ["7z", "x", "-y", f"-p{password}", input_file, f"-o{temp_input_folder}"]
+                unzip_command = ["7z", "x", "-y", f"-p{password}", f"-o{temp_input_folder}", "--", input_file]
                 subprocess.run(unzip_command, check=True, stdout=f, stderr=f)
             except Exception as e:
                 raise SZEditException("Decompression failed. Check your password or the file integrity.", e)
@@ -177,7 +180,7 @@ def main():
     finally:
         if f: f.close()
         cleanup(temp_input_folder, temp_output_folder)
-        if log_file: szedit_print(f"Log saved at {log_file}")
+        if log_file and f is not None: szedit_print(f"Log saved at {log_file}")
 
 if __name__ == "__main__":
     main()
