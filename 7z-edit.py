@@ -33,6 +33,15 @@ def check_executable(executable):
     except Exception as e:
         raise SZEditException(f"{executable} is not installed or not in the PATH.", e)
 
+def run_7z(command, log, failure_message):
+    try:
+        subprocess.run(command, check=True, stdout=log, stderr=log)
+    except subprocess.CalledProcessError as e:
+        # The exception's command includes the archive password.
+        raise SZEditException(failure_message, f"7-Zip exited with status {e.returncode}.") from None
+    except Exception as e:
+        raise SZEditException(failure_message, e)
+
 def cleanup(*args):
     for temp_folder in args:
         if temp_folder and os.path.exists(temp_folder):
@@ -96,11 +105,8 @@ def main():
         password = ""
         if os.path.exists(input_file):
             password = szedit_getpass("Enter the password for decryption and encryption (leave blank if none): ")
-            try:
-                unzip_command = ["7z", "x", "-y", f"-p{password}", f"-o{temp_input_folder}", "--", input_file]
-                subprocess.run(unzip_command, check=True, stdout=f, stderr=f)
-            except Exception as e:
-                raise SZEditException("Decompression failed. Check your password or the file integrity.", e)
+            unzip_command = ["7z", "x", "-y", f"-p{password}", f"-o{temp_input_folder}", "--", input_file]
+            run_7z(unzip_command, f, "Decompression failed. Check your password or the file integrity.")
             szedit_print("Decompression complete.")
         else:    
             szedit_print("Input file does not exist. Initialize with an empty folder.")
@@ -119,12 +125,9 @@ def main():
                 # --- Zip the files ---
                 temp_output_file = os.path.join(temp_output_folder, os.path.basename(output_file))
                 szedit_print(f"Compressing the updated files into a temporary file {temp_output_file}...")
-                try:
-                    zip_command = ["7z", "a", temp_output_file, f"{temp_input_folder}/*"]
-                    if password: zip_command.insert(2, f"-p{password}")
-                    subprocess.run(zip_command, check=True, stdout=f, stderr=f)
-                except Exception as e:
-                    raise SZEditException("Compression failed.", e)
+                zip_command = ["7z", "a", temp_output_file, f"{temp_input_folder}/*"]
+                if password: zip_command.insert(2, f"-p{password}")
+                run_7z(zip_command, f, "Compression failed.")
                 
                 # --- Move the output file to the correct location ---
                 szedit_print(f"Moving {temp_output_file} to {output_file}...")
