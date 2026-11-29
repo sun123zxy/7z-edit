@@ -126,19 +126,20 @@ def main():
                 # --- Move the output file to the correct location ---
                 szedit_print(f"Moving {temp_output_file} to {output_file}...")
                 try:
-                    shutil.move(temp_output_file, output_file)
+                    saved_file = shutil.move(temp_output_file, output_file)
                 except Exception as e:
                     raise SZEditException("Failed to move the output file.", e)
-                
-                szedit_print(f"Process complete. The updated file is {output_file}.")
-                
-                # --- Delete the input file if it's different from the output file ---
-                if input_file != output_file:
+
+                szedit_print(f"Process complete. The updated file is {saved_file}.")
+
+                # A different path spelling can still point to the saved archive.
+                if os.path.exists(input_file):
                     try:
-                        os.remove(input_file)
-                        szedit_print(f"Deleted the original input file {input_file}.")
-                    except Exception as e:
-                        szedit_print(f"Warning: Failed to delete the input file {input_file}. {str(e)}")
+                        if not os.path.samefile(input_file, saved_file):
+                            os.remove(input_file)
+                            szedit_print(f"Deleted the original input file {input_file}.")
+                    except OSError as e:
+                        szedit_print(f"Warning: Failed to delete the input file {input_file}. {e}")
                 
                 break
 
